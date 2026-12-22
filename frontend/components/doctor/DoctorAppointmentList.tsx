@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Clock, FileText, MapPin, Video } from "lucide-react";
+import { CalendarClock, FileText, MapPin, Video } from "lucide-react";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { AppointmentStatusBadge } from "@/frontend/components/ui/AppointmentStatusBadge";
 import { PrescriptionModal } from "@/frontend/components/dashboard/PrescriptionModal";
@@ -108,7 +108,7 @@ export function DoctorAppointmentList({
                 <>
                   {a.type === "Video" ? (() => {
                     const win = getVideoCallWindow(a.date, a.time, a.slotMinutes, now);
-                    if (win.state === "open") {
+                    if (win.state !== "expired") {
                       return (
                         <Link
                           href={`/dashboard/doctor/call/${a.id}`}
@@ -117,17 +117,6 @@ export function DoctorAppointmentList({
                           <Video className="h-3.5 w-3.5" />
                           Join call
                         </Link>
-                      );
-                    }
-                    if (win.state === "upcoming") {
-                      return (
-                        <span
-                          title={`Call opens 10 minutes before ${formatTime(a.time)}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-500"
-                        >
-                          <Clock className="h-3.5 w-3.5" />
-                          Opens 10m before
-                        </span>
                       );
                     }
                     return <AppointmentStatusBadge appointment={a} now={now} />;

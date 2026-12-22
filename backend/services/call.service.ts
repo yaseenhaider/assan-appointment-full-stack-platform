@@ -57,9 +57,6 @@ export async function getVideoCallSession(
   }
 
   const callWindow = getVideoCallWindow(appointment.date, appointment.time, appointment.slotMinutes);
-  if (callWindow.state === "upcoming") {
-    return { ok: false, reason: "too_early" };
-  }
   if (callWindow.state === "expired") {
     return { ok: false, reason: "expired" };
   }

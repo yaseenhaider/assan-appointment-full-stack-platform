@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck2, CalendarDays, CalendarX2, Clock, MapPin, Stethoscope, Video } from "lucide-react";
+import { CalendarCheck2, CalendarDays, CalendarX2, MapPin, Stethoscope, Video } from "lucide-react";
 import { requirePageUser } from "@/backend/lib/auth";
 import { getPatientOverview } from "@/backend/services/overview.service";
 import { getVideoCallWindow } from "@/shared/dates";
@@ -77,29 +77,16 @@ export default async function PatientOverviewPage() {
                     <AppointmentStatusBadge appointment={a} />
                     {a.type === "Video" && a.status === "Confirmed" && (() => {
                       const win = getVideoCallWindow(a.date, a.time, a.slotMinutes);
-                      if (win.state === "open") {
-                        return (
-                          <Link
-                            href={`/dashboard/patient/call/${a.id}`}
-                            className="btn btn-sm bg-brand-teal text-white hover:bg-[#108d78]"
-                          >
-                            <Video className="h-3.5 w-3.5" />
-                            Join call
-                          </Link>
-                        );
-                      }
-                      if (win.state === "upcoming") {
-                        return (
-                          <span
-                            title={`Call opens 10 minutes before ${formatTime(a.time)}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-500"
-                          >
-                            <Clock className="h-3.5 w-3.5" />
-                            Opens 10m before
-                          </span>
-                        );
-                      }
-                      return null;
+                      if (win.state === "expired") return null;
+                      return (
+                        <Link
+                          href={`/dashboard/patient/call/${a.id}`}
+                          className="btn btn-sm bg-brand-teal text-white hover:bg-[#108d78]"
+                        >
+                          <Video className="h-3.5 w-3.5" />
+                          Join call
+                        </Link>
+                      );
                     })()}
                   </div>
                 </li>

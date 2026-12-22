@@ -1,3 +1,25 @@
+const CLINIC_TIME_ZONE = "Asia/Karachi";
+
+function clinicParts(date: Date = new Date()) {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const map = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
+  return {
+    year: map.year,
+    month: map.month,
+    day: map.day,
+    hour: Number(map.hour === "24" ? "0" : map.hour),
+    minute: Number(map.minute),
+  };
+}
+
 export function toDateString(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -6,7 +28,8 @@ export function toDateString(date: Date): string {
 }
 
 export function todayString(): string {
-  return toDateString(new Date());
+  const { year, month, day } = clinicParts(new Date());
+  return `${year}-${month}-${day}`;
 }
 
 function parts(date: string): [number, number, number] {
@@ -29,8 +52,8 @@ export function lastDays(count: number, endDate: string = todayString()): string
 }
 
 export function minutesNow(): number {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
+  const { hour, minute } = clinicParts(new Date());
+  return hour * 60 + minute;
 }
 
 export function isValidDateString(value: string): boolean {
@@ -63,9 +86,10 @@ export function getVideoCallWindow(
   slotMinutes = 30,
   now: Date = new Date()
 ): VideoCallWindow {
-  const [y, m, d] = parts(date);
   const [hours = 0, minutes = 0] = time.split(":").map(Number);
-  const startAt = new Date(y, m - 1, d, hours, minutes, 0, 0);
+  const hh = String(hours).padStart(2, "0");
+  const mm = String(minutes).padStart(2, "0");
+  const startAt = new Date(`${date}T${hh}:${mm}:00+05:00`);
   const opensAt = new Date(startAt.getTime() - CALL_EARLY_JOIN_MINUTES * 60_000);
   const endsAt = new Date(startAt.getTime() + (slotMinutes + CALL_GRACE_MINUTES) * 60_000);
 
