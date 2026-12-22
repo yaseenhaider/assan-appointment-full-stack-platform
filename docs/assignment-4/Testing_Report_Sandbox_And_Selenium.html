@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assan Appointment — Sandbox &amp; Selenium Automation Testing Report</title>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --bg-soft: #f8fafc;
+      --accent: #1d4ed8;
+      --teal: #14a38b;
+      --pass-bg: #ecfdf5;
+      --pass-ink: #065f46;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 64px;
+      font-family: "Segoe UI", Calibri, Arial, sans-serif;
+      color: var(--ink);
+      background: #f1f5f9;
+      line-height: 1.55;
+      font-size: 13.5px;
+    }
+
+    .toolbar {
+      max-width: 940px;
+      margin: 0 auto 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+    }
+    .toolbar span { font-size: 13px; color: #cbd5e1; }
+    .toolbar button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .toolbar button:hover { background: #1d4ed8; }
+
+    .page {
+      max-width: 940px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 40px 46px;
+      border-radius: 10px;
+      box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .title-block {
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    .title-block .kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+    .title-block h1 {
+      margin: 4px 0 4px;
+      font-size: 22px;
+      color: var(--ink);
+    }
+    .title-block p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .editable {
+      background: #fefce8;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 12.5px;
+    }
+    th, td {
+      border: 1px solid #94a3b8;
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .meta-table td.lbl {
+      font-weight: 700;
+      background: #f8fafc;
+      white-space: nowrap;
+      width: 16%;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 16px 0 22px;
+    }
+    .kpi {
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .kpi .val { font-size: 22px; font-weight: 700; color: var(--accent); }
+    .kpi .val.green { color: #059669; }
+    .kpi .lbl { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    h2.section {
+      margin: 26px 0 8px;
+      padding-bottom: 5px;
+      border-bottom: 2px solid var(--accent);
+      font-size: 16.5px;
+      color: #0f172a;
+      page-break-after: avoid;
+    }
+    h3.sub {
+      margin: 16px 0 6px;
+      font-size: 14px;
+      color: #1e3a8a;
+      page-break-after: avoid;
+    }
+
+    .badge-pass {
+      display: inline-block;
+      background: var(--pass-bg);
+      color: var(--pass-ink);
+      border: 1px solid #a7f3d0;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px 14px;
+      border-radius: 7px;
+      overflow-x: auto;
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      margin: 8px 0 14px;
+      page-break-inside: avoid;
+    }
+    code {
+      font-family: Consolas, "Cascadia Code", monospace;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    pre code { background: transparent; padding: 0; color: inherit; }
+
+    .shot-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      margin-top: 12px;
+    }
+    .shot-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      page-break-inside: avoid;
+    }
+    .shot-card .cap {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .shot-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .page-break { page-break-before: always; }
+
+    @media print {
+      body { background: #fff; padding: 0; font-size: 12px; }
+      .toolbar { display: none; }
+      .page { box-shadow: none; padding: 0; max-width: 100%; }
+      .editable { background: transparent; }
+      pre { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; }
+      @page { size: A4; margin: 14mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>Click yellow fields to enter your Name, Reg. No. &amp; Section before printing to PDF.</span>
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <div class="page">
+    <div class="title-block">
+      <div class="kicker">Assan Appointment &bull; Automated QA &amp; Verification Report</div>
+      <h1>Sandbox Testing &amp; Task 7 — Selenium WebDriver Automation Report</h1>
+      <p>Technology Stack: Next.js 14 (App Router), React, TypeScript, Tailwind CSS, MongoDB / Mongoose, Vitest, Selenium WebDriver</p>
+    </div>
+
+    <table class="meta-table">
+      <tr>
+        <td class="lbl">Student:</td>
+        <td><span class="editable" contenteditable="true">[Enter Your Name]</span></td>
+        <td class="lbl">Registration No.:</td>
+        <td><span class="editable" contenteditable="true">CUI/FA23-BSE-XXX/SWL</span></td>
+        <td class="lbl">Section:</td>
+        <td><span class="editable" contenteditable="true">A / B</span></td>
+      </tr>
+      <tr>
+        <td class="lbl">Project:</td>
+        <td>Assan Appointment</td>
+        <td class="lbl">Execution Date:</td>
+        <td>21-12-2026</td>
+        <td class="lbl">Overall Result:</td>
+        <td><span class="badge-pass">53 / 53 PASSED</span></td>
+      </tr>
+    </table>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="val green">50 / 50</div><div class="lbl">Isolated Sandbox Tests</div></div>
+      <div class="kpi"><div class="val green">3 / 3</div><div class="lbl">Selenium Chrome Tests</div></div>
+      <div class="kpi"><div class="val">6 / 6</div><div class="lbl">Security Probes Passed</div></div>
+      <div class="kpi"><div class="val">0</div><div class="lbl">Total Failures</div></div>
+    </div>
+
+    <!-- PART A: SANDBOX TESTING -->
+    <h2 class="section">Part A — Isolated Sandbox Testing (<code>npm run test:sandbox</code>)</h2>
+    <p>
+      Sandbox testing was executed in a completely isolated environment using a temporary MongoDB database (<code>mongodb://127.0.0.1:27017/assan_appointment_sandbox</code>) and an isolated Next.js server instance on port <code>3005</code> via <code>backend/scripts/sandbox-test.ts</code>. After execution, the sandbox server was terminated and the temporary database was dropped automatically so live user data remained untouched.
+    </p>
+
+    <h3 class="sub">1. Vitest Unit, React Testing Library &amp; API Integration Suite (24 / 24 Passed)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Test File</th>
+          <th>Tests</th>
+          <th>Validated Scope</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>tests/unit/slots.test.ts</code></td><td>4</td><td>Time-to-minutes conversion, 30-min slot generation, invalid range handling</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td><code>tests/unit/dates.test.ts</code></td><td>5</td><td>Date formatting, month/year rollover, weekday index, leap-year validation</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td><code>tests/unit/format.test.ts</code></td><td>6</td><td>12-hour AM/PM time, PKR currency, initials, Dr. title prefix, role labels</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td><code>tests/unit/rate-limit.test.ts</code></td><td>1</td><td>Fixed-window rate limit threshold enforcement &amp; reset</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td><code>tests/unit/components.test.tsx</code></td><td>4</td><td>Badges, StatCard, EmptyState, Notice ARIA alerts, DoctorDirectory search &amp; modal</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td><code>tests/integration/api-integration.test.ts</code></td><td>4</td><td>401 auth checks, Sahiwal doctor login + profile, 403 Admin block, CSRF origin check, seeded doctors</td><td><span class="badge-pass">PASS</span></td></tr>
+      </tbody>
+    </table>
+
+    <h3 class="sub">2. End-to-End HTTP + MongoDB Verification Suite (20 / 20 Passed)</h3>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Scenario</th><th>Verified Result</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>01–04</td><td>Patient &amp; Doctor registration, public Admin rejection, duplicate email conflict</td><td><code>201, 201, 400, 409</code></td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>05–06</td><td>MongoDB persistence &amp; <code>bcryptjs</code> password hash verification</td><td>Stored as <code>$2a$12$...</code></td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>07–09</td><td>Valid login HttpOnly JWT cookie, invalid login rejection, new user data isolation</td><td><code>200, 401</code>; 0 leaked visits</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>10–12</td><td>CSRF cross-origin block, Doctor availability update, live slot generation</td><td><code>403, 200</code>; 6 slots</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>13–14</td><td>Booking + atomic <code>slotKey</code> double-booking block; Confirm, Complete, Reject &amp; slot release</td><td><code>201, 409, 403, 200, 201</code></td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>15–18</td><td>Dashboard &amp; Admin API RBAC, Admin user search, Admin self-demotion guard</td><td><code>307, 403, 200, 400</code></td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>19–20</td><td>Logout clears cookie (<code>Max-Age=0</code>); unauthenticated dashboard redirect</td><td><code>200, 307 &rarr; /login</code></td><td><span class="badge-pass">PASS</span></td></tr>
+      </tbody>
+    </table>
+
+    <h3 class="sub">3. Sandbox Security &amp; Edge-Case Probes (6 / 6 Passed)</h3>
+    <table>
+      <thead>
+        <tr><th>Probe ID</th><th>Attack / Edge-Case Tested</th><th>Observed Response</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>S1</td><td>NoSQL Injection payload (<code>{ "$ne": "" }</code>) on <code>POST /api/auth/login</code></td><td>Rejected by Zod validation (<code>HTTP 400</code>)</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>S2</td><td>Malformed MongoDB ObjectId on <code>PATCH /api/appointments/invalid</code></td><td>Safely handled (<code>HTTP 404</code>)</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>S3</td><td>Past-date slot request (<code>date=2020-01-01</code>)</td><td>Blocked — returned <code>0</code> slots</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>S4</td><td>Non-image HTML/XSS <code>data:text/html</code> payload in profile avatar</td><td>Rejected by MIME validator (<code>HTTP 400</code>)</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>S5</td><td>Cross-origin <code>PATCH /api/profile</code> (<code>Origin: https://attacker.invalid</code>)</td><td>Blocked by CSRF guard (<code>HTTP 403</code>)</td><td><span class="badge-pass">PASS</span></td></tr>
+        <tr><td>S6</td><td>Brute-force repeated login attempts</td><td>Rate limiter triggered (<code>HTTP 429</code>)</td><td><span class="badge-pass">PASS</span></td></tr>
+      </tbody>
+    </table>
+
+    <!-- PART B: TASK 7 SELENIUM -->
+    <div class="page-break"></div>
+    <h2 class="section">Part B — Task 7: Automation Testing Tool (Selenium WebDriver)</h2>
+
+    <h3 class="sub">1. Selected Tool &amp; Configuration</h3>
+    <p>
+      <strong>Selenium WebDriver</strong> (<code>selenium-webdriver</code> installed as a devDependency) was used to automate a real Google Chrome browser against the running Assan Appointment server (<code>http://localhost:3000</code>) using a dedicated test patient account (<code>selenium.patient@assan.test</code>) passed via environment variables.
+    </p>
+    <pre><code>npm install --save-dev selenium-webdriver
+# Run the Next.js app:
+npm run dev
+# Execute the Selenium test suite with a dedicated test patient account:
+$env:BASE_URL="http://localhost:3000"
+$env:TEST_EMAIL="selenium.patient@assan.test"
+$env:TEST_PASSWORD="SeleniumPass123!"
+node tests/selenium-assan.test.js</code></pre>
+
+    <h3 class="sub">2. Three Automated Test Cases &amp; Actual Results</h3>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Type</th><th>Scenario</th><th>Expected Validation</th><th>Actual Result</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>SEL-01</strong></td>
+          <td>Positive</td>
+          <td>Open <code>/signup</code> page and verify signup form is visible</td>
+          <td>Signup form &amp; <em>Create account</em> heading displayed</td>
+          <td><span class="badge-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <td><strong>SEL-02</strong></td>
+          <td>Negative</td>
+          <td>Submit signup with invalid email (<code>not-an-email</code>) &amp; short password (<code>123</code>)</td>
+          <td>Validation message blocks submission; user stays on <code>/signup</code></td>
+          <td><span class="badge-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <td><strong>SEL-03</strong></td>
+          <td>Positive / Workflow</td>
+          <td>Open <code>/login</code>, enter valid test patient credentials, and submit</td>
+          <td>Login succeeds and redirects browser to <code>/dashboard/patient</code></td>
+          <td><span class="badge-pass">PASS</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 class="sub">3. Actual Terminal Execution Output</h3>
+    <pre><code>=== Selenium WebDriver Execution Results ===
+SEL-01: PASS
+SEL-02: PASS
+SEL-03: PASS
+
+Captured Screenshots:
+  - tests\selenium-screenshots\SEL-01-signup.png
+  - tests\selenium-screenshots\SEL-02-invalid-signup.png
+  - tests\selenium-screenshots\SEL-03-patient-dashboard.png</code></pre>
+
+    <h3 class="sub">4. Genuine Browser Execution Screenshots</h3>
+    <div class="shot-grid">
+      <div class="shot-card">
+        <div class="cap">
+          <span>SEL-01 — Signup Page Loaded &amp; Form Visible</span>
+          <span class="badge-pass">PASS</span>
+        </div>
+        <img src="../../tests/selenium-screenshots/SEL-01-signup.png" alt="SEL-01 Signup Page Screenshot" />
+      </div>
+
+      <div class="shot-card">
+        <div class="cap">
+          <span>SEL-02 — Invalid Email &amp; Short Password Blocked on Signup</span>
+          <span class="badge-pass">PASS</span>
+        </div>
+        <img src="../../tests/selenium-screenshots/SEL-02-invalid-signup.png" alt="SEL-02 Invalid Signup Screenshot" />
+      </div>
+
+      <div class="shot-card">
+        <div class="cap">
+          <span>SEL-03 — Valid Patient Login Redirected to Patient Dashboard</span>
+          <span class="badge-pass">PASS</span>
+        </div>
+        <img src="../../tests/selenium-screenshots/SEL-03-patient-dashboard.png" alt="SEL-03 Patient Dashboard Screenshot" />
+      </div>
+    </div>
+  </div>
+</body>
+</html>

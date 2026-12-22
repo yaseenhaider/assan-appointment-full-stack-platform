@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+.git
+.github
+.vscode
+.env*
+!.env.example
+*.log
+coverage
+playwright-report
+test-results
+tests/selenium-screenshots
+docs
+README.md
+TESTING_REPORT.md
+tsconfig.tsbuildinfo

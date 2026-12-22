@@ -1,0 +1,193 @@
+import { NextRequest } from "next/server";
+import mongoose, { isValidObjectId } from "mongoose";
+import { z } from "zod";
+import { connectToDatabase } from "../config/mongodb";
+import Appointment from "../models/Appointment";
+import { authorize } from "../lib/auth";
+import { fail, firstIssue, hasValidOrigin, ok, serverError } from "../lib/http";
+import { getDoctor } from "../services/doctor.service";
+import { findAppointments, getDaySlots } from "../services/appointment.service";
+import { isValidDateString } from "@/shared/dates";
+import { APPOINTMENT_STATUSES } from "@/shared/constants";
+import type { AppointmentStatus } from "@/shared/types";
+
+const bookingSchema = z.object({
+  doctorId: z.string().refine((value) => isValidObjectId(value), "Select a doctor"),
+  date: z.string().refine(isValidDateString, "Select a valid date"),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Select a time slot"),
+  type: z.enum(["In-Person", "Video"], { errorMap: () => ({ message: "Select a visit type" }) }),
+  reason: z.string().trim().max(300, "Reason must be 300 characters or fewer").optional().default(""),
+});
+
+const statusSchema = z.object({
+  status: z.enum(["Confirmed", "Completed", "Rejected", "Cancelled"], {
+    errorMap: () => ({ message: "Invalid status" }),
+  }),
+});
+
+// Which status changes are allowed from each state.
+const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
+  Pending: ["Confirmed", "Rejected", "Cancelled"],
+  Confirmed: ["Completed", "Cancelled"],
+  Completed: [],
+  Rejected: [],
+  Cancelled: [],
+};
+
+export async function handleListAppointments(request: NextRequest) {
+  const auth = await authorize();
+  if (!auth.ok) return auth.response;
+
+  try {
+    const filter: Record<string, unknown> = {};
+    if (auth.user.role === "patient") filter.patient = auth.user.id;
+    if (auth.user.role === "doctor") filter.doctor = auth.user.id;
+
+    const status = request.nextUrl.searchParams.get("status") as AppointmentStatus | null;
+    if (status && APPOINTMENT_STATUSES.includes(status)) filter.status = status;
+
+    return ok({ appointments: await findAppointments(filter) });
+  } catch (error) {
+    return serverError("List appointments failed:", error);
+  }
+}
+
+export async function handleCreateAppointment(request: NextRequest) {
+  if (!hasValidOrigin(request)) return fail("Invalid request origin", 403);
+
+  const auth = await authorize(["patient"]);
+  if (!auth.ok) return auth.response;
+
+  try {
+    const parsed = bookingSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(firstIssue(parsed.error));
+    const { doctorId, date, time, type, reason } = parsed.data;
+
+    const doctor = await getDoctor(doctorId);
+    if (!doctor || !doctor.acceptingBookings) return fail("This doctor is not available for booking", 404);
+
+    const slot = (await getDaySlots(doctorId, doctor, date)).find((s) => s.time === time);
+    if (!slot) return fail("This time is outside the doctor's working hours");
+    if (!slot.available) return fail("This time slot is no longer available", 409);
+
+    await connectToDatabase();
+    const created = await Appointment.create({
+      patient: new mongoose.Types.ObjectId(auth.user.id),
+      doctor: new mongoose.Types.ObjectId(doctorId),
+      date,
+      time,
+      type,
+      reason,
+      fee: doctor.fee,
+      status: "Pending",
+      slotKey: `${doctorId}_${date}_${time}`,
+    });
+
+    const [appointment] = await findAppointments({ _id: created._id });
+    return ok({ appointment }, 201);
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      return fail("This time slot is no longer available", 409);
+    }
+    return serverError("Create appointment failed:", error);
+  }
+}
+
+export async function handleUpdateAppointment(request: NextRequest, id: string) {
+  if (!hasValidOrigin(request)) return fail("Invalid request origin", 403);
+
+  const auth = await authorize();
+  if (!auth.ok) return auth.response;
+  if (!isValidObjectId(id)) return fail("Appointment not found", 404);
+
+  try {
+    const parsed = statusSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(firstIssue(parsed.error));
+    const { status } = parsed.data;
+
+    await connectToDatabase();
+    const appointment = await Appointment.findById(id);
+    if (!appointment) return fail("Appointment not found", 404);
+
+    const { user } = auth;
+    const ownsAsPatient = appointment.patient.toString() === user.id;
+    const ownsAsDoctor = appointment.doctor.toString() === user.id;
+
+    if (!ownsAsPatient && !ownsAsDoctor && user.role !== "admin") {
+      return fail("You do not have permission to update this appointment", 403);
+    }
+    // Patients can only cancel their own appointments.
+    if (user.role === "patient" && status !== "Cancelled") {
+      return fail("Patients can only cancel appointments", 403);
+    }
+    if (!TRANSITIONS[appointment.status].includes(status)) {
+      return fail(`A ${appointment.status.toLowerCase()} appointment cannot be marked ${status.toLowerCase()}`);
+    }
+
+    appointment.status = status;
+    if (status === "Cancelled" || status === "Rejected") {
+      appointment.slotKey = undefined; // frees the slot
+      appointment.cancelledBy = user.role;
+    }
+    await appointment.save();
+
+    const [updated] = await findAppointments({ _id: appointment._id });
+    return ok({ appointment: updated });
+  } catch (error) {
+    return serverError("Update appointment failed:", error);
+  }
+}
+
+const medicineSchema = z.object({
+  name: z.string().trim().min(1, "Medicine name is required").max(120, "Medicine name is too long"),
+  dosage: z.string().trim().min(1, "Dosage is required").max(120, "Dosage is too long"),
+  duration: z.string().trim().min(1, "Duration is required").max(80, "Duration is too long"),
+  instructions: z.string().trim().max(200, "Instructions are too long").optional().default(""),
+});
+
+const prescriptionSchema = z.object({
+  diagnosis: z.string().trim().min(2, "Enter a diagnosis").max(200, "Diagnosis must be 200 characters or fewer"),
+  medicines: z
+    .array(medicineSchema)
+    .min(1, "Add at least one medicine")
+    .max(20, "Maximum 20 medicines per prescription"),
+  notes: z.string().trim().max(500, "Notes must be 500 characters or fewer").optional().default(""),
+});
+
+export async function handleSavePrescription(request: NextRequest, id: string) {
+  if (!hasValidOrigin(request)) return fail("Invalid request origin", 403);
+
+  const auth = await authorize(["doctor"]);
+  if (!auth.ok) return auth.response;
+  if (!isValidObjectId(id)) return fail("Appointment not found", 404);
+
+  try {
+    const parsed = prescriptionSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(firstIssue(parsed.error));
+
+    await connectToDatabase();
+    const appointment = await Appointment.findById(id);
+    if (!appointment) return fail("Appointment not found", 404);
+
+    if (appointment.doctor.toString() !== auth.user.id) {
+      return fail("You can only prescribe for your own appointments", 403);
+    }
+
+    if (appointment.status !== "Confirmed" && appointment.status !== "Completed") {
+      return fail("Prescriptions can only be added to confirmed or completed appointments");
+    }
+
+    appointment.prescription = {
+      diagnosis: parsed.data.diagnosis,
+      medicines: parsed.data.medicines,
+      notes: parsed.data.notes,
+      prescribedAt: new Date(),
+    };
+    await appointment.save();
+
+    const [updated] = await findAppointments({ _id: appointment._id });
+    return ok({ appointment: updated });
+  } catch (error) {
+    return serverError("Save prescription failed:", error);
+  }
+}
