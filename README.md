@@ -74,12 +74,8 @@ ADMIN_PASSWORD=use-a-strong-unique-password
 
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` enable Google sign-in. `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` configure password-reset email. These integrations are optional for local development. Use real, private values for your deployment, and never commit `.env.local` or production secrets.
 
-### 3. Seed initial accounts and demo doctors
-
-```bash
-npm run seed:admin
-npm run seed:demo
-```
+### 3. create doctors and patient account
+ simply click on link and create account
 
 ### 4. Start the development server
 
