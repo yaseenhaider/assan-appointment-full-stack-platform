@@ -21,6 +21,10 @@ const MESSAGES = {
     title: "Consultation time ended",
     description: "This appointment's video call window has closed.",
   },
+  provider_error: {
+    title: "Video room unavailable",
+    description: "Could not initialize the video consultation room. Please refresh and try again.",
+  },
 };
 
 export default async function PatientCallPage({ params }: { params: { id: string } }) {
@@ -47,6 +51,8 @@ export default async function PatientCallPage({ params }: { params: { id: string
 
   return (
     <VideoCallRoom
+      provider={result.session.provider}
+      embedUrl={result.session.embedUrl}
       appointment={result.session.appointment}
       roomName={result.session.roomName}
       jitsiDomain={result.session.jitsiDomain}

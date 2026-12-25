@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  ExternalLink,
   FileText,
   Mic,
   MicOff,
@@ -27,6 +28,8 @@ import { doctorTitle, formatDate, formatTime } from "@/frontend/lib/format";
 import type { AppointmentDTO, UserRole } from "@/shared/types";
 
 export function VideoCallRoom({
+  provider,
+  embedUrl,
   appointment,
   roomName,
   jitsiDomain,
@@ -34,6 +37,8 @@ export function VideoCallRoom({
   endsAt,
   role,
 }: {
+  provider: "daily" | "jitsi";
+  embedUrl?: string;
   appointment: AppointmentDTO;
   roomName: string;
   jitsiDomain: string;
@@ -49,7 +54,7 @@ export function VideoCallRoom({
   const [micOn, setMicOn] = useState(true);
   const [mediaReady, setMediaReady] = useState(false);
   const [mediaNote, setMediaNote] = useState("");
-  const [joined, setJoined] = useState(false);
+  const [inCall, setInCall] = useState(false);
   const [copied, setCopied] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [expired, setExpired] = useState(() => Date.now() > new Date(endsAt).getTime());
@@ -67,7 +72,9 @@ export function VideoCallRoom({
           avatar: appointment.doctor.avatar,
         };
 
-  const hashParams = [
+  const isDailyEmbedded = provider === "daily" && Boolean(embedUrl);
+
+  const jitsiHashParams = [
     `userInfo.displayName=${encodeURIComponent(JSON.stringify(displayName))}`,
     `config.startWithAudioMuted=${!micOn}`,
     `config.startWithVideoMuted=${!camOn}`,
@@ -75,9 +82,11 @@ export function VideoCallRoom({
     "config.disableDeepLinking=true",
   ].join("&");
 
-  const callUrl = `https://${jitsiDomain}/${roomName}#${hashParams}`;
+  const fallbackCallUrl = `https://${jitsiDomain}/${roomName}#${jitsiHashParams}`;
 
+  // Start local camera/mic preview while in the pre-call lobby
   useEffect(() => {
+    if (inCall || expired) return;
     let active = true;
 
     async function startPreview() {
@@ -109,17 +118,20 @@ export function VideoCallRoom({
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, []);
+  }, [inCall, expired]);
 
+  // Live expiry monitor: closes call automatically once slot + 30-min grace window ends
   useEffect(() => {
     const endMs = new Date(endsAt).getTime();
     if (Date.now() > endMs) {
       setExpired(true);
+      setInCall(false);
       return;
     }
     const timer = window.setInterval(() => {
       if (Date.now() > endMs) {
         setExpired(true);
+        setInCall(false);
         streamRef.current?.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         setMediaReady(false);
@@ -146,17 +158,23 @@ export function VideoCallRoom({
   }
 
   function handleJoinCall() {
-    // Release local preview tracks before opening the live call window so the call tab can claim camera/mic cleanly
+    // Release preview tracks so the live embedded room can claim camera/mic cleanly
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setMediaReady(false);
-    setJoined(true);
-    window.open(callUrl, "_blank", "noopener,noreferrer");
+
+    if (isDailyEmbedded) {
+      setInCall(true);
+    } else {
+      setInCall(true);
+      window.open(fallbackCallUrl, "_blank", "noopener,noreferrer");
+    }
   }
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(`https://${jitsiDomain}/${roomName}`);
+      const shareUrl = isDailyEmbedded && embedUrl ? embedUrl.split("?")[0] : `https://${jitsiDomain}/${roomName}`;
+      await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -181,7 +199,7 @@ export function VideoCallRoom({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Bar */}
       <div className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
@@ -194,7 +212,7 @@ export function VideoCallRoom({
               <h1 className="truncate text-sm font-semibold text-slate-900">{counterpart.name}</h1>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                 <Video className="h-3 w-3" />
-                Video consultation
+                {inCall && isDailyEmbedded ? "Live call" : "Video consultation"}
               </span>
             </div>
             <p className="truncate text-xs text-slate-500">
@@ -204,6 +222,17 @@ export function VideoCallRoom({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {inCall && isDailyEmbedded && embedUrl && (
+            <a
+              href={embedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-secondary btn-sm"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Pop out
+            </a>
+          )}
           {role === "doctor" && (
             <>
               <button
@@ -225,119 +254,148 @@ export function VideoCallRoom({
               </button>
             </>
           )}
-          <Link href={backHref} className="btn btn-danger btn-sm">
-            <PhoneOff className="h-3.5 w-3.5" />
-            Leave
-          </Link>
+          {inCall && isDailyEmbedded ? (
+            <button
+              type="button"
+              onClick={() => setInCall(false)}
+              className="btn btn-danger btn-sm"
+            >
+              <PhoneOff className="h-3.5 w-3.5" />
+              End call
+            </button>
+          ) : (
+            <Link href={backHref} className="btn btn-danger btn-sm">
+              <PhoneOff className="h-3.5 w-3.5" />
+              Leave
+            </Link>
+          )}
         </div>
       </div>
 
       {error && <Notice type="error">{error}</Notice>}
 
-      {/* Pre-Call Lobby Grid */}
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* Camera Preview Card */}
-        <div className="card overflow-hidden lg:col-span-3">
-          <div className="relative flex aspect-video items-center justify-center bg-slate-900">
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              className={`h-full w-full object-cover ${mediaReady && camOn ? "block" : "hidden"}`}
-            />
-
-            {(!mediaReady || !camOn) && (
-              <div className="flex flex-col items-center gap-3 px-6 text-center">
-                <Avatar name={displayName} size={76} />
-                <p className="text-sm font-medium text-white">{displayName}</p>
-                <p className="max-w-xs text-xs text-slate-400">
-                  {joined
-                    ? "Call opened in a separate tab. Click Join Video Call again if you need to rejoin."
-                    : mediaNote || "Camera is turned off"}
-                </p>
-              </div>
-            )}
-
-            {/* Preview Controls */}
-            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-slate-950/75 px-3 py-2 backdrop-blur">
-              <button
-                type="button"
-                onClick={toggleMic}
-                aria-label={micOn ? "Mute microphone" : "Unmute microphone"}
-                className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
-                  micOn
-                    ? "bg-slate-800 text-white hover:bg-slate-700"
-                    : "bg-red-600 text-white hover:bg-red-700"
-                }`}
-              >
-                {micOn ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={toggleCamera}
-                aria-label={camOn ? "Turn camera off" : "Turn camera on"}
-                className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
-                  camOn
-                    ? "bg-slate-800 text-white hover:bg-slate-700"
-                    : "bg-red-600 text-white hover:bg-red-700"
-                }`}
-              >
-                {camOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
-              </button>
-            </div>
+      {expired ? (
+        <div className="card p-8 text-center">
+          <Notice type="error">Consultation time has ended. This video room is now closed.</Notice>
+          <div className="mt-5">
+            <Link href={backHref} className="btn btn-primary btn-sm">
+              Back to appointments
+            </Link>
           </div>
         </div>
+      ) : inCall && isDailyEmbedded && embedUrl ? (
+        /* Embedded Live Daily.co Consultation Room inside Dashboard */
+        <div className="card overflow-hidden bg-slate-950">
+          <iframe
+            src={embedUrl}
+            title={`Video consultation with ${counterpart.name}`}
+            allow="camera; microphone; fullscreen; speaker; display-capture; autoplay"
+            className="h-[72vh] min-h-[540px] w-full border-0"
+          />
+        </div>
+      ) : (
+        /* Pre-Call Lobby Grid */
+        <div className="grid gap-6 lg:grid-cols-5">
+          {/* Camera Preview Card */}
+          <div className="card overflow-hidden lg:col-span-3">
+            <div className="relative flex aspect-video items-center justify-center bg-slate-900">
+              <video
+                ref={videoRef}
+                autoPlay
+                muted
+                playsInline
+                className={`h-full w-full object-cover ${mediaReady && camOn ? "block" : "hidden"}`}
+              />
 
-        {/* Ready to Join Card */}
-        <div className="card flex flex-col justify-between p-6 lg:col-span-2">
-          <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Ready to join?</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Join the private video consultation room with {counterpart.name}.
-              </p>
-            </div>
+              {(!mediaReady || !camOn) && (
+                <div className="flex flex-col items-center gap-3 px-6 text-center">
+                  <Avatar name={displayName} size={76} />
+                  <p className="text-sm font-medium text-white">{displayName}</p>
+                  <p className="max-w-xs text-xs text-slate-400">
+                    {inCall && !isDailyEmbedded
+                      ? "Call opened in a separate tab. Click Join Video Call again if you need to rejoin."
+                      : mediaNote || "Camera is turned off"}
+                  </p>
+                </div>
+              )}
 
-            <div className="space-y-2.5 rounded-xl bg-slate-50 p-4 text-sm">
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <CalendarDays className="h-4 w-4 text-blue-600" />
-                <span>{formatDate(appointment.date)}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <Clock className="h-4 w-4 text-brand-teal" />
-                <span>{formatTime(appointment.time)}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                <span className="truncate font-mono text-xs text-slate-500">{roomName}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 space-y-2.5">
-            {expired ? (
-              <Notice type="error">Consultation time has ended. This call is now closed.</Notice>
-            ) : (
-              <>
+              {/* Preview Controls */}
+              <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-slate-950/75 px-3 py-2 backdrop-blur">
                 <button
                   type="button"
-                  onClick={handleJoinCall}
-                  className="btn w-full bg-brand-teal py-3 text-white shadow-sm hover:bg-[#108d78]"
+                  onClick={toggleMic}
+                  aria-label={micOn ? "Mute microphone" : "Unmute microphone"}
+                  className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+                    micOn
+                      ? "bg-slate-800 text-white hover:bg-slate-700"
+                      : "bg-red-600 text-white hover:bg-red-700"
+                  }`}
                 >
-                  <Video className="h-4 w-4" />
-                  Join Video Call
+                  {micOn ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
                 </button>
+                <button
+                  type="button"
+                  onClick={toggleCamera}
+                  aria-label={camOn ? "Turn camera off" : "Turn camera on"}
+                  className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+                    camOn
+                      ? "bg-slate-800 text-white hover:bg-slate-700"
+                      : "bg-red-600 text-white hover:bg-red-700"
+                  }`}
+                >
+                  {camOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
 
-                <button type="button" onClick={copyLink} className="btn btn-secondary w-full">
-                  {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-                  {copied ? "Room link copied" : "Copy call link"}
-                </button>
-              </>
-            )}
+          {/* Ready to Join Card */}
+          <div className="card flex flex-col justify-between p-6 lg:col-span-2">
+            <div className="space-y-5">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Ready to join?</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {isDailyEmbedded
+                    ? `Your encrypted video room with ${counterpart.name} will open right inside this page.`
+                    : `Join the private video consultation room with ${counterpart.name}.`}
+                </p>
+              </div>
+
+              <div className="space-y-2.5 rounded-xl bg-slate-50 p-4 text-sm">
+                <div className="flex items-center gap-2.5 text-slate-700">
+                  <CalendarDays className="h-4 w-4 text-blue-600" />
+                  <span>{formatDate(appointment.date)}</span>
+                </div>
+                <div className="flex items-center gap-2.5 text-slate-700">
+                  <Clock className="h-4 w-4 text-brand-teal" />
+                  <span>{formatTime(appointment.time)}</span>
+                </div>
+                <div className="flex items-center gap-2.5 text-slate-700">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  <span className="truncate font-mono text-xs text-slate-500">{roomName}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 space-y-2.5">
+              <button
+                type="button"
+                onClick={handleJoinCall}
+                className="btn w-full bg-brand-teal py-3 text-white shadow-sm hover:bg-[#108d78]"
+              >
+                <Video className="h-4 w-4" />
+                Join Video Call
+              </button>
+
+              <button type="button" onClick={copyLink} className="btn btn-secondary w-full">
+                {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                {copied ? "Room link copied" : "Copy call link"}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
       <PrescriptionModal
         appointment={rxOpen ? currentAppt : null}
         mode="edit"
