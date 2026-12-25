@@ -8,6 +8,7 @@ export async function api<T = unknown>(
   try {
     const response = await fetch(url, {
       method: options.method ?? "GET",
+      cache: "no-store",
       headers: options.body ? { "Content-Type": "application/json" } : undefined,
       body: options.body ? JSON.stringify(options.body) : undefined,
     });

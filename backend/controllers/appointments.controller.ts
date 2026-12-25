@@ -11,6 +11,7 @@ import { createNotification } from "../services/notification.service";
 import {
   sendAppointmentCancelledEmail,
   sendAppointmentConfirmedEmail,
+  sendNewBookingEmail,
   sendPrescriptionIssuedEmail,
 } from "../lib/mailer";
 import { isValidDateString } from "@/shared/dates";
@@ -104,12 +105,22 @@ export async function handleCreateAppointment(request: NextRequest) {
 
     const [appointment] = await findAppointments({ _id: created._id });
 
-    await createNotification({
-      userId: doctorId,
-      title: "New appointment request",
-      message: `${auth.user.name} requested a ${type} visit on ${date} at ${time}.`,
-      href: "/dashboard/doctor/appointments",
-    });
+    await Promise.allSettled([
+      createNotification({
+        userId: doctorId,
+        title: "New appointment request",
+        message: `${auth.user.name} requested a ${type} visit on ${date} at ${time}.`,
+        href: "/dashboard/doctor/appointments",
+      }),
+      sendNewBookingEmail({
+        to: doctor.email,
+        doctorName: doctor.name.startsWith("Dr.") ? doctor.name : `Dr. ${doctor.name}`,
+        patientName: auth.user.name,
+        date,
+        time,
+        type,
+      }),
+    ]);
 
     return ok({ appointment }, 201);
   } catch (error) {

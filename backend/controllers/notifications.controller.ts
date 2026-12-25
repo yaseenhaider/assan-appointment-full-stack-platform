@@ -14,7 +14,9 @@ export async function handleListNotifications() {
 
   try {
     const data = await listNotifications(auth.user.id);
-    return ok(data);
+    const response = ok(data);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    return response;
   } catch (error) {
     return serverError("List notifications failed:", error);
   }

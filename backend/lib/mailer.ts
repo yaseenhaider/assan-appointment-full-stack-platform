@@ -44,10 +44,14 @@ async function sendEmailSafe(params: {
   text: string;
   html: string;
 }): Promise<void> {
-  if (!isSmtpConfigured() || !params.to) return;
+  if (!isSmtpConfigured() || !params.to) {
+    console.warn("Skipping email (SMTP not configured or missing recipient):", params.subject);
+    return;
+  }
   try {
     const { from, transporter } = createTransporter();
     await transporter.sendMail({ from, ...params });
+    console.info(`Email delivered: "${params.subject}" -> ${params.to}`);
   } catch (error) {
     console.error("Notification email failed:", error);
   }
@@ -90,6 +94,39 @@ export async function sendPasswordResetEmail(
   });
 
   return { delivered: true };
+}
+
+export function sendNewBookingEmail(params: {
+  to: string;
+  doctorName: string;
+  patientName: string;
+  date: string;
+  time: string;
+  type: string;
+}): Promise<void> {
+  const link = `${appUrl()}/dashboard/doctor/appointments`;
+  return sendEmailSafe({
+    to: params.to,
+    subject: `New Appointment Request — ${params.patientName}`,
+    text: `Hi ${params.doctorName},\n\n${params.patientName} requested a ${params.type} appointment on ${params.date} at ${params.time}.\n\nReview and confirm: ${link}`,
+    html: `
+      <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#0f172a;">
+        <h2 style="margin:0 0 12px;color:#0f3d91;font-size:20px;">Assan Appointment</h2>
+        <p style="margin:0 0 12px;font-size:14px;">Hi ${escapeHtml(params.doctorName)},</p>
+        <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.6;">
+          <strong>${escapeHtml(params.patientName)}</strong> has requested a <strong>${escapeHtml(params.type)}</strong> consultation.
+        </p>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:20px;font-size:13px;">
+          <div><strong>Date:</strong> ${escapeHtml(params.date)}</div>
+          <div style="margin-top:4px;"><strong>Time:</strong> ${escapeHtml(params.time)}</div>
+          <div style="margin-top:4px;"><strong>Visit Type:</strong> ${escapeHtml(params.type)}</div>
+        </div>
+        <a href="${link}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 22px;border-radius:8px;">
+          Review Request
+        </a>
+      </div>
+    `,
+  });
 }
 
 export function sendAppointmentConfirmedEmail(params: {

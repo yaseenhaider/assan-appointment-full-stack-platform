@@ -4,6 +4,8 @@ import {
   handleMarkNotificationsRead,
 } from "@/backend/controllers/notifications.controller";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   return handleListNotifications();
 }
