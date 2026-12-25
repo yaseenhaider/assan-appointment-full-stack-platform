@@ -34,8 +34,13 @@ export function NotificationBell() {
 
   useEffect(() => {
     void load();
-    const id = window.setInterval(() => void load(), 45_000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => void load(), 20_000);
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+    };
   }, []);
 
   useEffect(() => {

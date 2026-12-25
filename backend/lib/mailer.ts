@@ -99,9 +99,9 @@ export function sendAppointmentConfirmedEmail(params: {
   date: string;
   time: string;
   type: string;
-}) {
+}): Promise<void> {
   const link = `${appUrl()}/dashboard/patient/appointments`;
-  void sendEmailSafe({
+  return sendEmailSafe({
     to: params.to,
     subject: `Appointment Confirmed — ${params.doctorName}`,
     text: `Hi ${params.patientName},\n\nYour ${params.type} appointment with ${params.doctorName} on ${params.date} at ${params.time} has been confirmed.\n\nView details: ${link}`,
@@ -133,9 +133,9 @@ export function sendAppointmentCancelledEmail(params: {
   date: string;
   time: string;
   dashboardHref: string;
-}) {
+}): Promise<void> {
   const link = `${appUrl()}${params.dashboardHref}`;
-  void sendEmailSafe({
+  return sendEmailSafe({
     to: params.to,
     subject: `Appointment Cancelled — ${params.date} at ${params.time}`,
     text: `Hi ${params.recipientName},\n\nYour appointment with ${params.counterpartName} on ${params.date} at ${params.time} was cancelled by ${params.cancelledBy}.\n\nView dashboard: ${link}`,
@@ -160,9 +160,9 @@ export function sendPrescriptionIssuedEmail(params: {
   doctorName: string;
   diagnosis: string;
   medicineCount: number;
-}) {
+}): Promise<void> {
   const link = `${appUrl()}/dashboard/patient/appointments`;
-  void sendEmailSafe({
+  return sendEmailSafe({
     to: params.to,
     subject: `Digital Prescription Ready — ${params.doctorName}`,
     text: `Hi ${params.patientName},\n\n${params.doctorName} has issued your digital prescription (${params.diagnosis}, ${params.medicineCount} medicine(s)).\n\nView & print your prescription: ${link}`,

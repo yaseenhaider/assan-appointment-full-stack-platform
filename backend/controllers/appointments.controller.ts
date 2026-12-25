@@ -104,7 +104,7 @@ export async function handleCreateAppointment(request: NextRequest) {
 
     const [appointment] = await findAppointments({ _id: created._id });
 
-    void createNotification({
+    await createNotification({
       userId: doctorId,
       title: "New appointment request",
       message: `${auth.user.name} requested a ${type} visit on ${date} at ${time}.`,
@@ -166,20 +166,22 @@ export async function handleUpdateAppointment(request: NextRequest, id: string) 
         : `Dr. ${updated.doctor.name}`;
 
       if (status === "Confirmed") {
-        void createNotification({
-          userId: updated.patient.id,
-          title: "Appointment confirmed",
-          message: `${doctorName} confirmed your ${updated.type} visit on ${updated.date} at ${updated.time}.`,
-          href: "/dashboard/patient/appointments",
-        });
-        sendAppointmentConfirmedEmail({
-          to: updated.patient.email,
-          patientName: updated.patient.name,
-          doctorName,
-          date: updated.date,
-          time: updated.time,
-          type: updated.type,
-        });
+        await Promise.allSettled([
+          createNotification({
+            userId: updated.patient.id,
+            title: "Appointment confirmed",
+            message: `${doctorName} confirmed your ${updated.type} visit on ${updated.date} at ${updated.time}.`,
+            href: "/dashboard/patient/appointments",
+          }),
+          sendAppointmentConfirmedEmail({
+            to: updated.patient.email,
+            patientName: updated.patient.name,
+            doctorName,
+            date: updated.date,
+            time: updated.time,
+            type: updated.type,
+          }),
+        ]);
       } else if (status === "Cancelled" || status === "Rejected") {
         const actorLabel =
           user.role === "doctor" ? doctorName : user.role === "patient" ? updated.patient.name : "Admin";
@@ -187,21 +189,23 @@ export async function handleUpdateAppointment(request: NextRequest, id: string) 
         const recipient = notifyDoctor ? updated.doctor : updated.patient;
         const href = notifyDoctor ? "/dashboard/doctor/appointments" : "/dashboard/patient/appointments";
 
-        void createNotification({
-          userId: recipient.id,
-          title: "Appointment cancelled",
-          message: `Visit on ${updated.date} at ${updated.time} was cancelled by ${actorLabel}.`,
-          href,
-        });
-        sendAppointmentCancelledEmail({
-          to: recipient.email,
-          recipientName: recipient.name,
-          counterpartName: notifyDoctor ? updated.patient.name : doctorName,
-          cancelledBy: actorLabel,
-          date: updated.date,
-          time: updated.time,
-          dashboardHref: href,
-        });
+        await Promise.allSettled([
+          createNotification({
+            userId: recipient.id,
+            title: "Appointment cancelled",
+            message: `Visit on ${updated.date} at ${updated.time} was cancelled by ${actorLabel}.`,
+            href,
+          }),
+          sendAppointmentCancelledEmail({
+            to: recipient.email,
+            recipientName: recipient.name,
+            counterpartName: notifyDoctor ? updated.patient.name : doctorName,
+            cancelledBy: actorLabel,
+            date: updated.date,
+            time: updated.time,
+            dashboardHref: href,
+          }),
+        ]);
       }
     }
 
@@ -264,19 +268,21 @@ export async function handleSavePrescription(request: NextRequest, id: string) {
       const doctorName = updated.doctor.name.startsWith("Dr.")
         ? updated.doctor.name
         : `Dr. ${updated.doctor.name}`;
-      void createNotification({
-        userId: updated.patient.id,
-        title: "Digital prescription ready",
-        message: `${doctorName} issued your prescription for ${parsed.data.diagnosis}.`,
-        href: "/dashboard/patient/appointments",
-      });
-      sendPrescriptionIssuedEmail({
-        to: updated.patient.email,
-        patientName: updated.patient.name,
-        doctorName,
-        diagnosis: parsed.data.diagnosis,
-        medicineCount: parsed.data.medicines.length,
-      });
+      await Promise.allSettled([
+        createNotification({
+          userId: updated.patient.id,
+          title: "Digital prescription ready",
+          message: `${doctorName} issued your prescription for ${parsed.data.diagnosis}.`,
+          href: "/dashboard/patient/appointments",
+        }),
+        sendPrescriptionIssuedEmail({
+          to: updated.patient.email,
+          patientName: updated.patient.name,
+          doctorName,
+          diagnosis: parsed.data.diagnosis,
+          medicineCount: parsed.data.medicines.length,
+        }),
+      ]);
     }
 
     return ok({ appointment: updated });
@@ -310,7 +316,7 @@ export async function handleUploadAttachment(request: NextRequest, id: string) {
     };
     await appointment.save();
 
-    void createNotification({
+    await createNotification({
       userId: appointment.doctor.toString(),
       title: "Patient attached a lab report",
       message: `${auth.user.name} uploaded "${parsed.data.name}" for ${appointment.date} at ${appointment.time}.`,

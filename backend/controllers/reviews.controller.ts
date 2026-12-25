@@ -48,7 +48,7 @@ export async function handleSaveReview(request: NextRequest, appointmentId: stri
       { new: true, upsert: true }
     );
 
-    void createNotification({
+    await createNotification({
       userId: appointment.doctor.toString(),
       title: "New verified patient review",
       message: `${auth.user.name} rated their consultation ${parsed.data.rating}/5 stars.`,
