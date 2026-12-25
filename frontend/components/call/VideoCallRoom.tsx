@@ -14,12 +14,14 @@ import {
   FileText,
   Mic,
   MicOff,
+  Paperclip,
   PhoneOff,
   ShieldCheck,
   Video,
   VideoOff,
 } from "lucide-react";
 import { Avatar } from "@/frontend/components/ui/Avatar";
+import { AttachmentModal } from "@/frontend/components/dashboard/AttachmentModal";
 import { PrescriptionModal } from "@/frontend/components/dashboard/PrescriptionModal";
 import { Notice } from "@/frontend/components/ui/Notice";
 import { Spinner } from "@/frontend/components/ui/Spinner";
@@ -59,6 +61,7 @@ export function VideoCallRoom({
   const [completing, setCompleting] = useState(false);
   const [expired, setExpired] = useState(() => Date.now() > new Date(endsAt).getTime());
   const [rxOpen, setRxOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [currentAppt, setCurrentAppt] = useState(appointment);
   const [error, setError] = useState("");
 
@@ -233,6 +236,16 @@ export function VideoCallRoom({
               Pop out
             </a>
           )}
+          {currentAppt.attachment && (
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="btn btn-secondary btn-sm"
+            >
+              <Paperclip className="h-3.5 w-3.5" />
+              Lab report
+            </button>
+          )}
           {role === "doctor" && (
             <>
               <button
@@ -401,6 +414,12 @@ export function VideoCallRoom({
         mode="edit"
         onClose={() => setRxOpen(false)}
         onSaved={(updated) => setCurrentAppt(updated)}
+      />
+
+      <AttachmentModal
+        attachment={reportOpen ? currentAppt.attachment ?? null : null}
+        patientName={currentAppt.patient.name}
+        onClose={() => setReportOpen(false)}
       />
     </div>
   );

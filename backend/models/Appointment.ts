@@ -8,6 +8,12 @@ export interface IPrescription {
   prescribedAt: Date;
 }
 
+export interface IAttachment {
+  name: string;
+  dataUrl: string;
+  uploadedAt: Date;
+}
+
 export interface IAppointment {
   _id: Types.ObjectId;
   patient: Types.ObjectId;
@@ -19,6 +25,7 @@ export interface IAppointment {
   status: AppointmentStatus;
   cancelledBy?: UserRole;
   prescription?: IPrescription;
+  attachment?: IAttachment;
   fee: number;
   slotKey?: string;
   createdAt: Date;
@@ -45,6 +52,15 @@ const PrescriptionSchema = new Schema<IPrescription>(
   { _id: false }
 );
 
+const AttachmentSchema = new Schema<IAttachment>(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 140 },
+    dataUrl: { type: String, required: true },
+    uploadedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const AppointmentSchema = new Schema<IAppointment>(
   {
     patient: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
@@ -64,6 +80,7 @@ const AppointmentSchema = new Schema<IAppointment>(
       enum: ["patient", "doctor", "admin"],
     },
     prescription: { type: PrescriptionSchema },
+    attachment: { type: AttachmentSchema },
     fee: { type: Number, default: 0 },
     // Set only while a slot is held. The unique sparse index prevents double booking.
     slotKey: { type: String, unique: true, sparse: true },
@@ -75,7 +92,12 @@ AppointmentSchema.index({ patient: 1, date: -1, time: -1 });
 AppointmentSchema.index({ doctor: 1, date: 1, time: 1 });
 
 const existing = mongoose.models.Appointment as Model<IAppointment> | undefined;
-if (existing && (!existing.schema.path("prescription") || !existing.schema.path("cancelledBy"))) {
+if (
+  existing &&
+  (!existing.schema.path("prescription") ||
+    !existing.schema.path("cancelledBy") ||
+    !existing.schema.path("attachment"))
+) {
   delete mongoose.models.Appointment;
 }
 

@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, FileText, MapPin, Video } from "lucide-react";
+import { CalendarClock, FileText, MapPin, Paperclip, Video } from "lucide-react";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { AppointmentStatusBadge } from "@/frontend/components/ui/AppointmentStatusBadge";
+import { AttachmentModal } from "@/frontend/components/dashboard/AttachmentModal";
 import { PrescriptionModal } from "@/frontend/components/dashboard/PrescriptionModal";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
 import { ConfirmDialog } from "@/frontend/components/ui/Modal";
@@ -29,6 +30,7 @@ export function DoctorAppointmentList({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<AppointmentDTO | null>(null);
   const [rxAppt, setRxAppt] = useState<AppointmentDTO | null>(null);
+  const [reportAppt, setReportAppt] = useState<AppointmentDTO | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
 
@@ -84,7 +86,17 @@ export function DoctorAppointmentList({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {a.attachment && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setReportAppt(a)}
+                >
+                  <Paperclip className="h-3.5 w-3.5" />
+                  Report
+                </button>
+              )}
               {busyId === a.id ? (
                 <Spinner className="h-4 w-4 text-slate-400" />
               ) : a.status === "Pending" ? (
@@ -165,6 +177,12 @@ export function DoctorAppointmentList({
         appointment={rxAppt}
         mode="edit"
         onClose={() => setRxAppt(null)}
+      />
+
+      <AttachmentModal
+        attachment={reportAppt?.attachment ?? null}
+        patientName={reportAppt?.patient.name}
+        onClose={() => setReportAppt(null)}
       />
     </div>
   );

@@ -44,6 +44,14 @@ export interface DoctorProfileDTO {
   acceptingBookings: boolean;
 }
 
+export interface ReviewDTO {
+  id: string;
+  rating: number;
+  comment: string;
+  patientName: string;
+  createdAt: string;
+}
+
 export interface DoctorDTO extends DoctorProfileDTO {
   id: string;
   name: string;
@@ -51,6 +59,9 @@ export interface DoctorDTO extends DoctorProfileDTO {
   avatar?: string;
   city?: string;
   phone?: string;
+  rating?: number;
+  reviewCount?: number;
+  recentReviews?: ReviewDTO[];
 }
 
 export interface PersonRef {
@@ -75,6 +86,21 @@ export interface PrescriptionDTO {
   prescribedAt: string;
 }
 
+export interface AttachmentDTO {
+  name: string;
+  dataUrl: string;
+  uploadedAt: string;
+}
+
+export interface NotificationDTO {
+  id: string;
+  title: string;
+  message: string;
+  href: string;
+  read: boolean;
+  createdAt: string;
+}
+
 export interface AppointmentDTO {
   id: string;
   date: string;
@@ -85,6 +111,12 @@ export interface AppointmentDTO {
   status: AppointmentStatus;
   cancelledBy?: UserRole;
   prescription?: PrescriptionDTO;
+  attachment?: AttachmentDTO;
+  review?: {
+    rating: number;
+    comment: string;
+    createdAt: string;
+  };
   fee: number;
   createdAt: string;
   patient: PersonRef;

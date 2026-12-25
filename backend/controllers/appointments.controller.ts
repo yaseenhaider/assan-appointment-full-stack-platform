@@ -7,9 +7,26 @@ import { authorize } from "../lib/auth";
 import { fail, firstIssue, hasValidOrigin, ok, serverError } from "../lib/http";
 import { getDoctor } from "../services/doctor.service";
 import { findAppointments, getDaySlots } from "../services/appointment.service";
+import { createNotification } from "../services/notification.service";
+import {
+  sendAppointmentCancelledEmail,
+  sendAppointmentConfirmedEmail,
+  sendPrescriptionIssuedEmail,
+} from "../lib/mailer";
 import { isValidDateString } from "@/shared/dates";
 import { APPOINTMENT_STATUSES } from "@/shared/constants";
 import type { AppointmentStatus } from "@/shared/types";
+
+const attachmentSchema = z.object({
+  name: z.string().trim().min(1, "File name required").max(140, "File name is too long"),
+  dataUrl: z
+    .string()
+    .regex(
+      /^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/,
+      "Only JPG, PNG, WebP images or PDF reports are supported"
+    )
+    .max(2_200_000, "Attachment must be 1.5 MB or smaller"),
+});
 
 const bookingSchema = z.object({
   doctorId: z.string().refine((value) => isValidObjectId(value), "Select a doctor"),
@@ -17,6 +34,7 @@ const bookingSchema = z.object({
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Select a time slot"),
   type: z.enum(["In-Person", "Video"], { errorMap: () => ({ message: "Select a visit type" }) }),
   reason: z.string().trim().max(300, "Reason must be 300 characters or fewer").optional().default(""),
+  attachment: attachmentSchema.optional(),
 });
 
 const statusSchema = z.object({
@@ -61,7 +79,7 @@ export async function handleCreateAppointment(request: NextRequest) {
   try {
     const parsed = bookingSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail(firstIssue(parsed.error));
-    const { doctorId, date, time, type, reason } = parsed.data;
+    const { doctorId, date, time, type, reason, attachment } = parsed.data;
 
     const doctor = await getDoctor(doctorId);
     if (!doctor || !doctor.acceptingBookings) return fail("This doctor is not available for booking", 404);
@@ -78,12 +96,21 @@ export async function handleCreateAppointment(request: NextRequest) {
       time,
       type,
       reason,
+      ...(attachment ? { attachment: { ...attachment, uploadedAt: new Date() } } : {}),
       fee: doctor.fee,
       status: "Pending",
       slotKey: `${doctorId}_${date}_${time}`,
     });
 
     const [appointment] = await findAppointments({ _id: created._id });
+
+    void createNotification({
+      userId: doctorId,
+      title: "New appointment request",
+      message: `${auth.user.name} requested a ${type} visit on ${date} at ${time}.`,
+      href: "/dashboard/doctor/appointments",
+    });
+
     return ok({ appointment }, 201);
   } catch (error) {
     if ((error as { code?: number }).code === 11000) {
@@ -132,6 +159,52 @@ export async function handleUpdateAppointment(request: NextRequest, id: string) 
     await appointment.save();
 
     const [updated] = await findAppointments({ _id: appointment._id });
+
+    if (updated) {
+      const doctorName = updated.doctor.name.startsWith("Dr.")
+        ? updated.doctor.name
+        : `Dr. ${updated.doctor.name}`;
+
+      if (status === "Confirmed") {
+        void createNotification({
+          userId: updated.patient.id,
+          title: "Appointment confirmed",
+          message: `${doctorName} confirmed your ${updated.type} visit on ${updated.date} at ${updated.time}.`,
+          href: "/dashboard/patient/appointments",
+        });
+        sendAppointmentConfirmedEmail({
+          to: updated.patient.email,
+          patientName: updated.patient.name,
+          doctorName,
+          date: updated.date,
+          time: updated.time,
+          type: updated.type,
+        });
+      } else if (status === "Cancelled" || status === "Rejected") {
+        const actorLabel =
+          user.role === "doctor" ? doctorName : user.role === "patient" ? updated.patient.name : "Admin";
+        const notifyDoctor = user.role === "patient";
+        const recipient = notifyDoctor ? updated.doctor : updated.patient;
+        const href = notifyDoctor ? "/dashboard/doctor/appointments" : "/dashboard/patient/appointments";
+
+        void createNotification({
+          userId: recipient.id,
+          title: "Appointment cancelled",
+          message: `Visit on ${updated.date} at ${updated.time} was cancelled by ${actorLabel}.`,
+          href,
+        });
+        sendAppointmentCancelledEmail({
+          to: recipient.email,
+          recipientName: recipient.name,
+          counterpartName: notifyDoctor ? updated.patient.name : doctorName,
+          cancelledBy: actorLabel,
+          date: updated.date,
+          time: updated.time,
+          dashboardHref: href,
+        });
+      }
+    }
+
     return ok({ appointment: updated });
   } catch (error) {
     return serverError("Update appointment failed:", error);
@@ -186,8 +259,67 @@ export async function handleSavePrescription(request: NextRequest, id: string) {
     await appointment.save();
 
     const [updated] = await findAppointments({ _id: appointment._id });
+
+    if (updated) {
+      const doctorName = updated.doctor.name.startsWith("Dr.")
+        ? updated.doctor.name
+        : `Dr. ${updated.doctor.name}`;
+      void createNotification({
+        userId: updated.patient.id,
+        title: "Digital prescription ready",
+        message: `${doctorName} issued your prescription for ${parsed.data.diagnosis}.`,
+        href: "/dashboard/patient/appointments",
+      });
+      sendPrescriptionIssuedEmail({
+        to: updated.patient.email,
+        patientName: updated.patient.name,
+        doctorName,
+        diagnosis: parsed.data.diagnosis,
+        medicineCount: parsed.data.medicines.length,
+      });
+    }
+
     return ok({ appointment: updated });
   } catch (error) {
     return serverError("Save prescription failed:", error);
+  }
+}
+
+export async function handleUploadAttachment(request: NextRequest, id: string) {
+  if (!hasValidOrigin(request)) return fail("Invalid request origin", 403);
+
+  const auth = await authorize(["patient"]);
+  if (!auth.ok) return auth.response;
+  if (!isValidObjectId(id)) return fail("Appointment not found", 404);
+
+  try {
+    const parsed = attachmentSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(firstIssue(parsed.error));
+
+    await connectToDatabase();
+    const appointment = await Appointment.findById(id);
+    if (!appointment) return fail("Appointment not found", 404);
+    if (appointment.patient.toString() !== auth.user.id) {
+      return fail("You can only attach lab reports to your own appointments", 403);
+    }
+
+    appointment.attachment = {
+      name: parsed.data.name,
+      dataUrl: parsed.data.dataUrl,
+      uploadedAt: new Date(),
+    };
+    await appointment.save();
+
+    void createNotification({
+      userId: appointment.doctor.toString(),
+      title: "Patient attached a lab report",
+      message: `${auth.user.name} uploaded "${parsed.data.name}" for ${appointment.date} at ${appointment.time}.`,
+      href: "/dashboard/doctor/appointments",
+    });
+
+    const [updated] = await findAppointments({ _id: appointment._id });
+    return ok({ appointment: updated });
+  } catch (error) {
+    return serverError("Upload attachment failed:", error);
   }
 }

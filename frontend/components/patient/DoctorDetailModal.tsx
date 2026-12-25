@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, Building2, CalendarDays, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Award, Building2, CalendarDays, Clock, Mail, MapPin, Phone, Star } from "lucide-react";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { doctorTitle, formatCurrency, formatTime } from "@/frontend/lib/format";
@@ -25,7 +25,15 @@ export function DoctorDetailModal({
             <div className="flex items-center gap-4">
               <Avatar name={doctor.name} src={doctor.avatar} size={64} />
               <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-slate-900">{doctorTitle(doctor.name)}</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-semibold text-slate-900">{doctorTitle(doctor.name)}</h3>
+                  {doctor.reviewCount && doctor.reviewCount > 0 && doctor.rating ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/20">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {doctor.rating.toFixed(1)} ({doctor.reviewCount} verified)
+                    </span>
+                  ) : null}
+                </div>
                 <p className="text-sm font-medium text-blue-600">{doctor.specialty}</p>
                 {doctor.city && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
@@ -124,6 +132,30 @@ export function DoctorDetailModal({
               })}
             </div>
           </div>
+
+          {/* Verified Patient Reviews */}
+          {doctor.recentReviews && doctor.recentReviews.length > 0 && (
+            <div>
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                Verified patient reviews
+              </p>
+              <div className="mt-2.5 space-y-2.5">
+                {doctor.recentReviews.map((rev) => (
+                  <div key={rev.id} className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-900">{rev.patientName}</span>
+                      <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-amber-600">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        {rev.rating}.0
+                      </span>
+                    </div>
+                    {rev.comment && <p className="mt-1 text-xs leading-5 text-slate-600">{rev.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Footer actions */}
           <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">

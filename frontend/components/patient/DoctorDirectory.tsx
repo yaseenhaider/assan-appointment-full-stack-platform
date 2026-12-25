@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Building2, Search, Stethoscope } from "lucide-react";
+import { Building2, Search, Star, Stethoscope } from "lucide-react";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { BookingModal } from "./BookingModal";
@@ -80,7 +80,16 @@ export function DoctorDirectory({ doctors }: { doctors: DoctorDTO[] }) {
               <div className="flex items-start gap-4">
                 <Avatar name={doctor.name} src={doctor.avatar} size={52} />
                 <div className="min-w-0">
-                  <h2 className="truncate font-semibold text-slate-900">{doctorTitle(doctor.name)}</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="truncate font-semibold text-slate-900">{doctorTitle(doctor.name)}</h2>
+                    {doctor.reviewCount && doctor.reviewCount > 0 && doctor.rating ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/20">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        {doctor.rating.toFixed(1)}
+                        <span className="font-normal text-amber-600/80">({doctor.reviewCount})</span>
+                      </span>
+                    ) : null}
+                  </div>
                   <p className="text-sm text-blue-600">{doctor.specialty}</p>
                   {doctor.hospital && (
                     <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">

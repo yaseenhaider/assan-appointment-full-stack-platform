@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Video } from "lucide-react";
+import { MapPin, Paperclip, Video, X } from "lucide-react";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { Notice } from "@/frontend/components/ui/Notice";
@@ -29,6 +29,7 @@ export function BookingModal({ doctor, onClose }: { doctor: DoctorDTO | null; on
   const [time, setTime] = useState("");
   const [type, setType] = useState<AppointmentType>("In-Person");
   const [reason, setReason] = useState("");
+  const [attachment, setAttachment] = useState<{ name: string; dataUrl: string } | null>(null);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -39,6 +40,7 @@ export function BookingModal({ doctor, onClose }: { doctor: DoctorDTO | null; on
     setTime("");
     setType("In-Person");
     setReason("");
+    setAttachment(null);
     setError("");
   }, [doctor]);
 
@@ -59,6 +61,28 @@ export function BookingModal({ doctor, onClose }: { doctor: DoctorDTO | null; on
     };
   }, [doctor, date]);
 
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    if (!allowed.includes(file.type)) {
+      setError("Only JPG, PNG, WebP images or PDF lab reports are supported.");
+      return;
+    }
+    if (file.size > 1_500_000) {
+      setError("Lab report file must be 1.5 MB or smaller.");
+      return;
+    }
+    setError("");
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setAttachment({ name: file.name, dataUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!doctor || !time) return;
@@ -67,7 +91,14 @@ export function BookingModal({ doctor, onClose }: { doctor: DoctorDTO | null; on
     setError("");
     const result = await api("/api/appointments", {
       method: "POST",
-      body: { doctorId: doctor.id, date, time, type, reason },
+      body: {
+        doctorId: doctor.id,
+        date,
+        time,
+        type,
+        reason,
+        ...(attachment ? { attachment } : {}),
+      },
     });
     setSubmitting(false);
 
@@ -174,6 +205,37 @@ export function BookingModal({ doctor, onClose }: { doctor: DoctorDTO | null; on
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
+          </div>
+
+          <div>
+            <span className="label">Lab report / medical record (optional)</span>
+            {attachment ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-800">
+                <span className="flex items-center gap-2 truncate font-medium">
+                  <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{attachment.name}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAttachment(null)}
+                  className="rounded p-1 hover:bg-blue-100"
+                  aria-label="Remove attachment"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2.5 text-xs font-medium text-slate-600 transition hover:border-blue-400 hover:bg-slate-50">
+                <Paperclip className="h-3.5 w-3.5 text-slate-400" />
+                Attach JPG, PNG, WebP or PDF (max 1.5 MB)
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+              </label>
+            )}
           </div>
 
           {error && <Notice type="error">{error}</Notice>}

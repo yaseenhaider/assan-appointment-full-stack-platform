@@ -20,6 +20,7 @@ import {
 import { Logo } from "@/frontend/components/ui/Logo";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { Spinner } from "@/frontend/components/ui/Spinner";
+import { NotificationBell } from "@/frontend/components/ui/NotificationBell";
 import { ThemeToggle } from "@/frontend/components/ui/ThemeToggle";
 import { api } from "@/frontend/lib/api";
 import { cn } from "@/frontend/lib/cn";
@@ -142,7 +143,8 @@ export function DashboardShell({
             <span className="text-sm font-medium text-slate-500">{current.label}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <NotificationBell />
             <ThemeToggle />
             <Link
               href={`${root}/profile`}

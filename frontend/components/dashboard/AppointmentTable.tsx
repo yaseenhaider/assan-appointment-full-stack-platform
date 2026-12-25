@@ -3,10 +3,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, FileText, MapPin, Video } from "lucide-react";
+import { CalendarDays, FileText, MapPin, Paperclip, Star, Video } from "lucide-react";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { AppointmentStatusBadge } from "@/frontend/components/ui/AppointmentStatusBadge";
+import { AttachmentModal } from "@/frontend/components/dashboard/AttachmentModal";
 import { PrescriptionModal } from "@/frontend/components/dashboard/PrescriptionModal";
+import { ReviewModal } from "@/frontend/components/patient/ReviewModal";
 import { ConfirmDialog } from "@/frontend/components/ui/Modal";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
 import { Notice } from "@/frontend/components/ui/Notice";
@@ -86,6 +88,8 @@ export function AppointmentTable({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ appointment: AppointmentDTO; action: RowAction } | null>(null);
   const [rxModal, setRxModal] = useState<{ appointment: AppointmentDTO; mode: "edit" | "view" } | null>(null);
+  const [reportAppt, setReportAppt] = useState<AppointmentDTO | null>(null);
+  const [reviewAppt, setReviewAppt] = useState<AppointmentDTO | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
 
@@ -247,6 +251,16 @@ export function AppointmentTable({
                             </Link>
                           );
                         })()}
+                        {a.attachment && (
+                          <button
+                            type="button"
+                            onClick={() => setReportAppt(a)}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <Paperclip className="h-3.5 w-3.5" />
+                            Report
+                          </button>
+                        )}
                         {role === "doctor" && (a.status === "Confirmed" || a.status === "Completed") && (
                           <button
                             type="button"
@@ -265,6 +279,21 @@ export function AppointmentTable({
                           >
                             <FileText className="h-3.5 w-3.5" />
                             Prescription
+                          </button>
+                        )}
+                        {role === "patient" && a.status === "Completed" && (
+                          <button
+                            type="button"
+                            onClick={() => setReviewAppt(a)}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <Star
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                a.review ? "fill-amber-400 text-amber-400" : "text-amber-500"
+                              )}
+                            />
+                            {a.review ? `${a.review.rating} ★` : "Rate"}
                           </button>
                         )}
                         {busyId === a.id ? (
@@ -317,6 +346,14 @@ export function AppointmentTable({
         mode={rxModal?.mode ?? "view"}
         onClose={() => setRxModal(null)}
       />
+
+      <AttachmentModal
+        attachment={reportAppt?.attachment ?? null}
+        patientName={reportAppt?.patient.name}
+        onClose={() => setReportAppt(null)}
+      />
+
+      <ReviewModal appointment={reviewAppt} onClose={() => setReviewAppt(null)} />
     </div>
   );
 }

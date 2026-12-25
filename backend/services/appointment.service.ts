@@ -1,6 +1,7 @@
 import type { FilterQuery } from "mongoose";
 import { connectToDatabase } from "../config/mongodb";
 import Appointment, { type IAppointment } from "../models/Appointment";
+import Review, { type IReview } from "../models/Review";
 import User, { type IUser } from "../models/User";
 import { ensureDoctorProfiles } from "./doctor.service";
 import { generateSlots } from "@/shared/slots";
@@ -38,15 +39,19 @@ export async function findAppointments(
     new Set(rows.flatMap((r) => [r.patient.toString(), r.doctor.toString()]))
   );
   const doctorIds = Array.from(new Set(rows.map((r) => r.doctor.toString())));
+  const appointmentIds = rows.map((r) => r._id);
 
-  const [users, profiles] = await Promise.all([
+  const [users, profiles, reviews] = await Promise.all([
     User.find({ _id: { $in: userIds } }).select("name email avatar phone").lean<IUser[]>(),
     ensureDoctorProfiles(doctorIds),
+    Review.find({ appointment: { $in: appointmentIds } }).lean<IReview[]>(),
   ]);
   const userMap = new Map(users.map((u) => [u._id.toString(), u]));
+  const reviewMap = new Map(reviews.map((r) => [r.appointment.toString(), r]));
 
   return rows.map((row) => {
     const profile = profiles.get(row.doctor.toString());
+    const review = reviewMap.get(row._id.toString());
     return {
       id: row._id.toString(),
       date: row.date,
@@ -67,6 +72,20 @@ export async function findAppointments(
             })),
             notes: row.prescription.notes ?? "",
             prescribedAt: new Date(row.prescription.prescribedAt).toISOString(),
+          }
+        : undefined,
+      attachment: row.attachment
+        ? {
+            name: row.attachment.name,
+            dataUrl: row.attachment.dataUrl,
+            uploadedAt: new Date(row.attachment.uploadedAt).toISOString(),
+          }
+        : undefined,
+      review: review
+        ? {
+            rating: review.rating,
+            comment: review.comment,
+            createdAt: new Date(review.createdAt).toISOString(),
           }
         : undefined,
       fee: row.fee,
