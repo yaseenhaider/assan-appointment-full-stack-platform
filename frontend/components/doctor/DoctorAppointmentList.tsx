@@ -180,6 +180,7 @@ export function DoctorAppointmentList({
       />
 
       <AttachmentModal
+        appointmentId={reportAppt?.id ?? null}
         attachment={reportAppt?.attachment ?? null}
         patientName={reportAppt?.patient.name}
         onClose={() => setReportAppt(null)}

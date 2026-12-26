@@ -94,6 +94,11 @@ export async function handleForgotPassword(request: NextRequest) {
 export async function handleResetPassword(request: NextRequest) {
   if (!hasValidOrigin(request)) return fail("Invalid request origin", 403);
 
+  const limit = checkRateLimit(`reset:${clientIp(request)}`, 10, FIFTEEN_MINUTES);
+  if (!limit.allowed) {
+    return fail(`Too many attempts. Try again in ${limit.retryAfter} seconds.`, 429);
+  }
+
   try {
     const parsed = resetSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail(firstIssue(parsed.error));
@@ -125,6 +130,11 @@ export async function handleChangePassword(request: NextRequest) {
 
   const auth = await authorize();
   if (!auth.ok) return auth.response;
+
+  const limit = checkRateLimit(`chpwd:${auth.user.id}`, 8, FIFTEEN_MINUTES);
+  if (!limit.allowed) {
+    return fail(`Too many attempts. Try again in ${limit.retryAfter} seconds.`, 429);
+  }
 
   try {
     const parsed = changePasswordSchema.safeParse(await request.json().catch(() => null));

@@ -340,3 +340,44 @@ export async function handleUploadAttachment(request: NextRequest, id: string) {
     return serverError("Upload attachment failed:", error);
   }
 }
+
+export async function handleGetAttachment(id: string) {
+  const auth = await authorize();
+  if (!auth.ok) return auth.response;
+  if (!isValidObjectId(id)) return fail("Appointment not found", 404);
+
+  try {
+    await connectToDatabase();
+    const appointment = await Appointment.findById(id)
+      .select("patient doctor attachment")
+      .lean<{
+        patient: { toString(): string };
+        doctor: { toString(): string };
+        attachment?: { name: string; dataUrl: string; uploadedAt: Date };
+      } | null>();
+
+    if (!appointment || !appointment.attachment) {
+      return fail("Attachment not found", 404);
+    }
+
+    const isAllowed =
+      auth.user.role === "admin" ||
+      appointment.patient.toString() === auth.user.id ||
+      appointment.doctor.toString() === auth.user.id;
+    if (!isAllowed) {
+      return fail("You do not have permission to view this report", 403);
+    }
+
+    const response = ok({
+      attachment: {
+        name: appointment.attachment.name,
+        dataUrl: appointment.attachment.dataUrl,
+        uploadedAt: new Date(appointment.attachment.uploadedAt).toISOString(),
+      },
+    });
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    return response;
+  } catch (error) {
+    return serverError("Load attachment failed:", error);
+  }
+}

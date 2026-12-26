@@ -88,7 +88,7 @@ export interface PrescriptionDTO {
 
 export interface AttachmentDTO {
   name: string;
-  dataUrl: string;
+  dataUrl?: string;
   uploadedAt: string;
 }
 

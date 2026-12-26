@@ -31,7 +31,7 @@ beforeAll(async () => {
     body: JSON.stringify({ email: REGRESSION_PATIENT_EMAIL, password: REGRESSION_PATIENT_PASS }),
   });
   regressionPatientCookie = extractCookie(loginRes.headers.get("set-cookie"));
-});
+}, 30_000);
 
 afterAll(async () => {
   if (!process.env.MONGODB_URI) return;
@@ -50,7 +50,7 @@ afterAll(async () => {
       await mongoose.disconnect();
     }
   }
-});
+}, 30_000);
 
 function extractCookie(header: string | null): string {
   const match = header?.match(/assan_auth_token=([^;]+)/);

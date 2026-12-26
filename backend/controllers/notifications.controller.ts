@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { authorize } from "../lib/auth";
-import { ok, serverError } from "../lib/http";
+import { fail, hasValidOrigin, ok, serverError } from "../lib/http";
 import { listNotifications, markNotificationsRead } from "../services/notification.service";
 
 const markReadSchema = z.object({
@@ -23,6 +23,8 @@ export async function handleListNotifications() {
 }
 
 export async function handleMarkNotificationsRead(request: NextRequest) {
+  if (!hasValidOrigin(request)) return fail("Invalid request origin", 403);
+
   const auth = await authorize();
   if (!auth.ok) return auth.response;
 

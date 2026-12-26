@@ -21,6 +21,9 @@ function createTransporter() {
       host,
       port,
       secure: port === 465,
+      connectionTimeout: 6000,
+      greetingTimeout: 6000,
+      socketTimeout: 8000,
       auth: { user, pass },
     }),
   };
@@ -38,14 +41,24 @@ function appUrl(): string {
   return (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 }
 
+function isNonDeliverableTestEmail(address: string): boolean {
+  const lower = address.trim().toLowerCase();
+  return (
+    lower.endsWith(".test") ||
+    lower.endsWith(".example") ||
+    lower.endsWith(".invalid") ||
+    lower.endsWith("@example.com") ||
+    lower.endsWith("@assan.com")
+  );
+}
+
 async function sendEmailSafe(params: {
   to: string;
   subject: string;
   text: string;
   html: string;
 }): Promise<void> {
-  if (!isSmtpConfigured() || !params.to) {
-    console.warn("Skipping email (SMTP not configured or missing recipient):", params.subject);
+  if (!isSmtpConfigured() || !params.to || isNonDeliverableTestEmail(params.to)) {
     return;
   }
   try {

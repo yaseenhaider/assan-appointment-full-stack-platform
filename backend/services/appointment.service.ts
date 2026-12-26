@@ -29,6 +29,7 @@ export async function findAppointments(
   const rows = await Appointment.find({
     $and: [{ patient: { $exists: true }, doctor: { $exists: true } }, filter],
   })
+    .select("-attachment.dataUrl")
     .sort(options.sort ?? { date: -1, time: -1 })
     .limit(options.limit ?? 0)
     .lean<IAppointment[]>();
@@ -77,7 +78,6 @@ export async function findAppointments(
       attachment: row.attachment
         ? {
             name: row.attachment.name,
-            dataUrl: row.attachment.dataUrl,
             uploadedAt: new Date(row.attachment.uploadedAt).toISOString(),
           }
         : undefined,

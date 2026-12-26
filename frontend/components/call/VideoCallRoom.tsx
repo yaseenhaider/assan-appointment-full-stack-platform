@@ -417,6 +417,7 @@ export function VideoCallRoom({
       />
 
       <AttachmentModal
+        appointmentId={reportOpen ? currentAppt.id : null}
         attachment={reportOpen ? currentAppt.attachment ?? null : null}
         patientName={currentAppt.patient.name}
         onClose={() => setReportOpen(false)}
