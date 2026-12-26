@@ -257,6 +257,31 @@ describe("API & Database Integration Tests (Live Next.js Route Handlers + MongoD
     expect(book2.status).toBe(201);
     const appt2Id = (await book2.json()).appointment.id;
 
+    // Patient must be blocked (403) from using Doctor's postpone/reschedule endpoint
+    const patReschedRes = await fetch(`${BASE_URL}/api/appointments/${appt2Id}/reschedule`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Origin: BASE_URL, Cookie: `assan_auth_token=${patCookie}` },
+      body: JSON.stringify({ date: dateStr, time: freeSlots[2]?.time ?? freeSlots[1].time, reason: "Test" }),
+    });
+    expect(patReschedRes.status).toBe(403);
+
+    // Doctor postpones appointment #2 to freeSlots[2] (if available) and records reason
+    if (freeSlots.length >= 3) {
+      const docReschedRes = await fetch(`${BASE_URL}/api/appointments/${appt2Id}/reschedule`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Origin: BASE_URL, Cookie: `assan_auth_token=${docCookie}` },
+        body: JSON.stringify({
+          date: dateStr,
+          time: freeSlots[2].time,
+          reason: "Hospital emergency delay",
+        }),
+      });
+      expect(docReschedRes.status).toBe(200);
+      const docReschedJson = await docReschedRes.json();
+      expect(docReschedJson.appointment.time).toBe(freeSlots[2].time);
+      expect(docReschedJson.appointment.rescheduled.reason).toBe("Hospital emergency delay");
+    }
+
     const cancelRes = await fetch(`${BASE_URL}/api/appointments/${appt2Id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Origin: BASE_URL, Cookie: `assan_auth_token=${patCookie}` },

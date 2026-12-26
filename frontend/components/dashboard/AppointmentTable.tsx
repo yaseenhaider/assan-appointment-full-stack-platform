@@ -3,11 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, FileText, MapPin, Paperclip, Star, Video } from "lucide-react";
+import { CalendarClock, CalendarDays, FileText, MapPin, Paperclip, ReceiptText, Star, Video } from "lucide-react";
 import { Avatar } from "@/frontend/components/ui/Avatar";
 import { AppointmentStatusBadge } from "@/frontend/components/ui/AppointmentStatusBadge";
 import { AttachmentModal } from "@/frontend/components/dashboard/AttachmentModal";
 import { PrescriptionModal } from "@/frontend/components/dashboard/PrescriptionModal";
+import { ReceiptModal } from "@/frontend/components/dashboard/ReceiptModal";
+import { RescheduleModal } from "@/frontend/components/doctor/RescheduleModal";
 import { ReviewModal } from "@/frontend/components/patient/ReviewModal";
 import { ConfirmDialog } from "@/frontend/components/ui/Modal";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
@@ -90,6 +92,8 @@ export function AppointmentTable({
   const [rxModal, setRxModal] = useState<{ appointment: AppointmentDTO; mode: "edit" | "view" } | null>(null);
   const [reportAppt, setReportAppt] = useState<AppointmentDTO | null>(null);
   const [reviewAppt, setReviewAppt] = useState<AppointmentDTO | null>(null);
+  const [receiptAppt, setReceiptAppt] = useState<AppointmentDTO | null>(null);
+  const [rescheduleAppt, setRescheduleAppt] = useState<AppointmentDTO | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
 
@@ -209,6 +213,14 @@ export function AppointmentTable({
                     <td className="td whitespace-nowrap">
                       <p className="font-medium text-slate-900">{formatDate(a.date)}</p>
                       <p className="text-xs text-slate-500">{formatTime(a.time)}</p>
+                      {a.rescheduled && (
+                        <p
+                          title={`Moved from ${formatDate(a.rescheduled.fromDate)} at ${formatTime(a.rescheduled.fromTime)} — ${a.rescheduled.reason}`}
+                          className="mt-0.5 max-w-[160px] truncate text-[11px] font-medium text-amber-600"
+                        >
+                          Rescheduled · {a.rescheduled.reason}
+                        </p>
+                      )}
                     </td>
                     <td className="td">
                       {role === "doctor" ? (
@@ -251,6 +263,27 @@ export function AppointmentTable({
                             </Link>
                           );
                         })()}
+                        {a.status !== "Cancelled" && a.status !== "Rejected" && (
+                          <button
+                            type="button"
+                            onClick={() => setReceiptAppt(a)}
+                            className="btn btn-secondary btn-sm"
+                            title="View or print booking receipt"
+                          >
+                            <ReceiptText className="h-3.5 w-3.5" />
+                            Receipt
+                          </button>
+                        )}
+                        {role === "doctor" && (a.status === "Pending" || a.status === "Confirmed") && (
+                          <button
+                            type="button"
+                            onClick={() => setRescheduleAppt(a)}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <CalendarClock className="h-3.5 w-3.5" />
+                            Postpone
+                          </button>
+                        )}
                         {a.attachment && (
                           <button
                             type="button"
@@ -355,6 +388,8 @@ export function AppointmentTable({
       />
 
       <ReviewModal appointment={reviewAppt} onClose={() => setReviewAppt(null)} />
+      <ReceiptModal appointment={receiptAppt} onClose={() => setReceiptAppt(null)} />
+      <RescheduleModal appointment={rescheduleAppt} onClose={() => setRescheduleAppt(null)} />
     </div>
   );
 }

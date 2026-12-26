@@ -62,6 +62,14 @@ export async function findAppointments(
       reason: row.reason,
       status: row.status,
       cancelledBy: row.cancelledBy ?? (row.status === "Rejected" ? "doctor" : undefined),
+      rescheduled: row.rescheduled
+        ? {
+            fromDate: row.rescheduled.fromDate,
+            fromTime: row.rescheduled.fromTime,
+            reason: row.rescheduled.reason,
+            rescheduledAt: new Date(row.rescheduled.rescheduledAt).toISOString(),
+          }
+        : undefined,
       prescription: row.prescription
         ? {
             diagnosis: row.prescription.diagnosis,

@@ -8,6 +8,7 @@ import { Avatar } from "@/frontend/components/ui/Avatar";
 import { AppointmentStatusBadge } from "@/frontend/components/ui/AppointmentStatusBadge";
 import { AttachmentModal } from "@/frontend/components/dashboard/AttachmentModal";
 import { PrescriptionModal } from "@/frontend/components/dashboard/PrescriptionModal";
+import { RescheduleModal } from "@/frontend/components/doctor/RescheduleModal";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
 import { ConfirmDialog } from "@/frontend/components/ui/Modal";
 import { Notice } from "@/frontend/components/ui/Notice";
@@ -31,6 +32,7 @@ export function DoctorAppointmentList({
   const [rejecting, setRejecting] = useState<AppointmentDTO | null>(null);
   const [rxAppt, setRxAppt] = useState<AppointmentDTO | null>(null);
   const [reportAppt, setReportAppt] = useState<AppointmentDTO | null>(null);
+  const [rescheduleAppt, setRescheduleAppt] = useState<AppointmentDTO | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
 
@@ -83,6 +85,11 @@ export function DoctorAppointmentList({
                   </span>
                 </p>
                 {a.reason && <p className="mt-0.5 truncate text-xs text-slate-400">{a.reason}</p>}
+                {a.rescheduled && (
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-amber-600">
+                    Rescheduled · {a.rescheduled.reason}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -107,6 +114,13 @@ export function DoctorAppointmentList({
                     onClick={() => void changeStatus(a, "Confirmed")}
                   >
                     Confirm
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setRescheduleAppt(a)}
+                  >
+                    Postpone
                   </button>
                   <button
                     type="button"
@@ -135,6 +149,13 @@ export function DoctorAppointmentList({
                   })() : (
                     <AppointmentStatusBadge appointment={a} now={now} />
                   )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setRescheduleAppt(a)}
+                  >
+                    Postpone
+                  </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -184,6 +205,11 @@ export function DoctorAppointmentList({
         attachment={reportAppt?.attachment ?? null}
         patientName={reportAppt?.patient.name}
         onClose={() => setReportAppt(null)}
+      />
+
+      <RescheduleModal
+        appointment={rescheduleAppt}
+        onClose={() => setRescheduleAppt(null)}
       />
     </div>
   );

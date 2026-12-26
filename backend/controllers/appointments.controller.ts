@@ -11,6 +11,8 @@ import { createNotification } from "../services/notification.service";
 import {
   sendAppointmentCancelledEmail,
   sendAppointmentConfirmedEmail,
+  sendAppointmentRescheduledEmail,
+  sendBookingReceiptEmail,
   sendNewBookingEmail,
   sendPrescriptionIssuedEmail,
 } from "../lib/mailer";
@@ -104,6 +106,7 @@ export async function handleCreateAppointment(request: NextRequest) {
     });
 
     const [appointment] = await findAppointments({ _id: created._id });
+    const doctorName = doctor.name.startsWith("Dr.") ? doctor.name : `Dr. ${doctor.name}`;
 
     await Promise.allSettled([
       createNotification({
@@ -114,11 +117,24 @@ export async function handleCreateAppointment(request: NextRequest) {
       }),
       sendNewBookingEmail({
         to: doctor.email,
-        doctorName: doctor.name.startsWith("Dr.") ? doctor.name : `Dr. ${doctor.name}`,
+        doctorName,
         patientName: auth.user.name,
         date,
         time,
         type,
+      }),
+      sendBookingReceiptEmail({
+        to: auth.user.email,
+        appointmentId: created._id.toString(),
+        patientName: auth.user.name,
+        doctorName,
+        specialty: doctor.specialty,
+        hospital: doctor.hospital,
+        date,
+        time,
+        slotMinutes: doctor.slotMinutes,
+        type,
+        fee: doctor.fee,
       }),
     ]);
 
@@ -186,11 +202,16 @@ export async function handleUpdateAppointment(request: NextRequest, id: string) 
           }),
           sendAppointmentConfirmedEmail({
             to: updated.patient.email,
+            appointmentId: updated.id,
             patientName: updated.patient.name,
             doctorName,
+            specialty: updated.doctor.specialty,
+            hospital: updated.doctor.hospital,
             date: updated.date,
             time: updated.time,
+            slotMinutes: updated.slotMinutes ?? 30,
             type: updated.type,
+            fee: updated.fee,
           }),
         ]);
       } else if (status === "Cancelled" || status === "Rejected") {
@@ -379,5 +400,103 @@ export async function handleGetAttachment(id: string) {
     return response;
   } catch (error) {
     return serverError("Load attachment failed:", error);
+  }
+}
+
+const rescheduleSchema = z.object({
+  date: z.string().refine(isValidDateString, "Select a valid date"),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Select a time slot"),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Please enter a brief reason for postponing")
+    .max(250, "Reason must be 250 characters or fewer"),
+});
+
+export async function handleRescheduleAppointment(request: NextRequest, id: string) {
+  if (!hasValidOrigin(request)) return fail("Invalid request origin", 403);
+
+  const auth = await authorize(["doctor"]);
+  if (!auth.ok) return auth.response;
+  if (!isValidObjectId(id)) return fail("Appointment not found", 404);
+
+  try {
+    const parsed = rescheduleSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(firstIssue(parsed.error));
+    const { date, time, reason } = parsed.data;
+
+    await connectToDatabase();
+    const appointment = await Appointment.findById(id);
+    if (!appointment) return fail("Appointment not found", 404);
+
+    if (appointment.doctor.toString() !== auth.user.id) {
+      return fail("You can only reschedule your own appointments", 403);
+    }
+    if (appointment.status !== "Pending" && appointment.status !== "Confirmed") {
+      return fail(`A ${appointment.status.toLowerCase()} appointment cannot be rescheduled`);
+    }
+    if (appointment.date === date && appointment.time === time) {
+      return fail("Please choose a different date or time slot");
+    }
+
+    const doctor = await getDoctor(auth.user.id);
+    if (!doctor) return fail("Doctor profile not found", 404);
+
+    const slot = (await getDaySlots(auth.user.id, doctor, date)).find((s) => s.time === time);
+    if (!slot) return fail("Selected time is outside your working hours");
+    if (!slot.available) return fail("Selected time slot is already booked", 409);
+
+    const fromDate = appointment.date;
+    const fromTime = appointment.time;
+
+    appointment.date = date;
+    appointment.time = time;
+    appointment.slotKey = `${auth.user.id}_${date}_${time}`;
+    appointment.rescheduled = {
+      fromDate,
+      fromTime,
+      reason,
+      rescheduledAt: new Date(),
+    };
+    await appointment.save();
+
+    const [updated] = await findAppointments({ _id: appointment._id });
+    if (updated) {
+      const doctorName = updated.doctor.name.startsWith("Dr.")
+        ? updated.doctor.name
+        : `Dr. ${updated.doctor.name}`;
+
+      await Promise.allSettled([
+        createNotification({
+          userId: updated.patient.id,
+          title: "Appointment rescheduled",
+          message: `${doctorName} moved your visit to ${date} at ${time}. Reason: ${reason}`,
+          href: "/dashboard/patient/appointments",
+        }),
+        sendAppointmentRescheduledEmail({
+          to: updated.patient.email,
+          appointmentId: updated.id,
+          patientName: updated.patient.name,
+          doctorName,
+          specialty: updated.doctor.specialty,
+          hospital: updated.doctor.hospital,
+          fromDate,
+          fromTime,
+          date,
+          time,
+          slotMinutes: updated.slotMinutes ?? 30,
+          type: updated.type,
+          fee: updated.fee,
+          reason,
+        }),
+      ]);
+    }
+
+    return ok({ appointment: updated });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      return fail("Selected time slot is already booked", 409);
+    }
+    return serverError("Reschedule appointment failed:", error);
   }
 }

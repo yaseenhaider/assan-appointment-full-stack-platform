@@ -101,6 +101,13 @@ export interface NotificationDTO {
   createdAt: string;
 }
 
+export interface RescheduleInfoDTO {
+  fromDate: string;
+  fromTime: string;
+  reason: string;
+  rescheduledAt: string;
+}
+
 export interface AppointmentDTO {
   id: string;
   date: string;
@@ -110,6 +117,7 @@ export interface AppointmentDTO {
   reason: string;
   status: AppointmentStatus;
   cancelledBy?: UserRole;
+  rescheduled?: RescheduleInfoDTO;
   prescription?: PrescriptionDTO;
   attachment?: AttachmentDTO;
   review?: {

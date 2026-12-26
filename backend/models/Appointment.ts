@@ -14,6 +14,13 @@ export interface IAttachment {
   uploadedAt: Date;
 }
 
+export interface IRescheduleInfo {
+  fromDate: string;
+  fromTime: string;
+  reason: string;
+  rescheduledAt: Date;
+}
+
 export interface IAppointment {
   _id: Types.ObjectId;
   patient: Types.ObjectId;
@@ -24,6 +31,7 @@ export interface IAppointment {
   reason: string;
   status: AppointmentStatus;
   cancelledBy?: UserRole;
+  rescheduled?: IRescheduleInfo;
   prescription?: IPrescription;
   attachment?: IAttachment;
   fee: number;
@@ -61,6 +69,16 @@ const AttachmentSchema = new Schema<IAttachment>(
   { _id: false }
 );
 
+const RescheduleSchema = new Schema<IRescheduleInfo>(
+  {
+    fromDate: { type: String, required: true },
+    fromTime: { type: String, required: true },
+    reason: { type: String, required: true, trim: true, maxlength: 250 },
+    rescheduledAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const AppointmentSchema = new Schema<IAppointment>(
   {
     patient: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
@@ -79,6 +97,7 @@ const AppointmentSchema = new Schema<IAppointment>(
       type: String,
       enum: ["patient", "doctor", "admin"],
     },
+    rescheduled: { type: RescheduleSchema },
     prescription: { type: PrescriptionSchema },
     attachment: { type: AttachmentSchema },
     fee: { type: Number, default: 0 },
@@ -96,7 +115,8 @@ if (
   existing &&
   (!existing.schema.path("prescription") ||
     !existing.schema.path("cancelledBy") ||
-    !existing.schema.path("attachment"))
+    !existing.schema.path("attachment") ||
+    !existing.schema.path("rescheduled"))
 ) {
   delete mongoose.models.Appointment;
 }
