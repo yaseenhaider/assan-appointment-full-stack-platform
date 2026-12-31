@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "seed:admin": "tsx backend/scripts/seed-admin.ts",
     "seed:demo": "tsx backend/scripts/seed-demo.ts",
+    "db:indexes": "tsx backend/scripts/sync-indexes.ts",
     "test": "tsx backend/scripts/verify.ts",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",

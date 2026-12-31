@@ -23,7 +23,10 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   if (!cache.promise) {
     cache.promise = mongoose.connect(uri, {
       bufferCommands: false,
+      // Indexes are created once via `npm run db:indexes`, not on every serverless cold start.
+      autoIndex: process.env.NODE_ENV !== "production",
       maxPoolSize: 10,
+      minPoolSize: 1,
       serverSelectionTimeoutMS: 8000,
     });
   }
